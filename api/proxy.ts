@@ -1,5 +1,7 @@
 /**
  * Vercel 서버 함수: /api/* 요청을 백엔드로 그대로 전달한다(백엔드에 CORS가 없어 같은 출처로 우회).
+ * Next.js 가 아닌 프로젝트에서는 파일명 캐치올이 한 단계만 잡으므로, vercel.json rewrite 가
+ * 모든 /api/ 하위 요청을 /api/proxy?__path=<나머지 경로> 로 보낸다.
  * 대상은 환경변수 BACKEND_ORIGIN(예: https://your-backend.example.com, 경로 없이 origin)으로만 정해진다.
  * 백엔드 주소는 코드·응답·오류 메시지 어디에도 드러내지 않는다.
  */
@@ -75,6 +77,26 @@ function safePath(rawUrl: string): { path: string; search: string } | null {
   return { path: raw, search }
 }
 
+/**
+ * rewrite 가 넘긴 __path(원래 경로의 /api/ 뒷부분)와 원래 쿼리를 복원한다. __path 는 백엔드로 넘기지 않는다.
+ * __path 가 없으면 요청 URL 의 경로를 그대로 쓴다. 클라이언트가 __path 를 덧붙여 둘 이상이면 거부한다.
+ */
+function originalUrl(afterHost: string): string | null {
+  const noHash = afterHost.split('#')[0]
+  const q = noHash.indexOf('?')
+  const pathname = q >= 0 ? noHash.slice(0, q) : noHash
+  const paths: string[] = []
+  const rest: string[] = []
+  for (const pair of q >= 0 ? noHash.slice(q + 1).split('&') : []) {
+    const entry = [...new URLSearchParams(pair)][0]
+    if (entry?.[0] === '__path') paths.push(entry[1])
+    else rest.push(pair)
+  }
+  if (paths.length > 1) return null
+  const path = paths.length ? '/api/' + paths[0].replace(/\?/g, '%3F').replace(/#/g, '%23') : pathname
+  return rest.length ? `${path}?${rest.join('&')}` : path
+}
+
 async function handle(request: Request): Promise<Response> {
   const origin = readOrigin()
   if (!origin) {
@@ -84,8 +106,15 @@ async function handle(request: Request): Promise<Response> {
   // 요청 URL 에서 경로·쿼리를 그대로 뽑는다(URL 정규화로 '..' 가 사라지기 전의 원문을 검사)
   const reqUrl = request.url
   const afterHost = reqUrl.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '')
-  const parsed = safePath(afterHost)
+  const original = originalUrl(afterHost)
+  const parsed = original === null ? null : safePath(original)
   if (!parsed) return json(400, '잘못된 요청 경로입니다.')
+  // 함수 자기 경로는 전달하지 않는다
+  if (/^\/api\/proxy(\/|$)/i.test(parsed.path)) return json(404, '없는 경로입니다.')
+  // BACKEND_ORIGIN 을 이 사이트 주소로 잘못 넣으면 자기 자신을 끝없이 부르게 된다
+  if (new URL(origin).host === (request.headers.get('x-forwarded-host') ?? request.headers.get('host'))) {
+    return json(503, '서버 설정이 잘못되었습니다. 관리자에게 문의해 주세요. (BACKEND_ORIGIN 확인 필요)')
+  }
 
   const target = new URL(origin + parsed.path + parsed.search)
   if (target.origin !== origin) return json(400, '잘못된 요청 경로입니다.')

@@ -127,7 +127,7 @@ npm run dev                     # http://localhost:5600
 
 ## Vercel 배포
 
-백엔드에 CORS가 없으므로 Vercel 서버 함수(`api/[...path].ts`)가 같은 출처의 `/api/*` 요청을 백엔드로 대신 전달합니다. 앱은 `VITE_API_BASE`를 비운 채 그대로 `/api`를 부릅니다.
+백엔드에 CORS가 없으므로 Vercel 서버 함수(`api/proxy.ts`, `vercel.json`의 rewrite로 연결)가 같은 출처의 `/api/*` 요청을 백엔드로 대신 전달합니다. 앱은 `VITE_API_BASE`를 비운 채 그대로 `/api`를 부릅니다.
 
 1. Vercel에서 **Add New → Project**로 이 GitHub 레포를 Import 합니다.
 2. Framework Preset은 **Vite**(빌드 `npm run build`, 출력 `dist`는 `vercel.json`에 있어 자동).
