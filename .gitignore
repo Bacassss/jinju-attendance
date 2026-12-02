@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+
+# UI-UX 원본 비교 캡처(팀 비공개 자료, 공개 레포 제외)
+docs/original/

@@ -1,0 +1,130 @@
+/* UI/UX 개선 (2026-11): 사이드바 그룹·고정 하단, 긴 목록 도구, 가독성·대비, 상태 표기 통일.
+   기존 규칙은 건드리지 않고 마지막에 로드해 덮어쓴다. */
+
+/* ── 읽기 쉬운 보조 글씨·대비 ───────────────────────────── */
+:root{--muted:#566478}
+html[data-theme=dark]{--muted:#b3c1d3}
+td small,.data-table td small{color:var(--muted)}
+.nav-subtitle,.logo small,.profile small,.micro,.badge,.task-desc,.detail-grid small,.number-card small,.footer-disclaimer,.shortcut{font-size:12px}
+.business-picker,.priority-card .bottom,.statitem span,.number-card span,.data-table th,.tab,.notice,.warning-line,.status-hint,.checkline,.form-label,.setting-row small,.step p,.task-action,.paging{font-size:13px}
+.nav-subtitle{color:#a3b5cf}
+.paging{color:var(--muted)}
+
+/* 숫자 열은 오른쪽 정렬, 자릿수를 맞춘다 */
+td.num,td.tright,th.tright{text-align:right;font-variant-numeric:tabular-nums}
+.cell-empty{color:var(--muted);font-weight:400}
+
+/* ── 사이드바: 머리·본문(스크롤)·하단(고정) ───────────────── */
+.sidebar{overflow:hidden}
+.side-nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -14px;padding:0 14px 10px;scrollbar-width:thin;scrollbar-color:#35506e transparent}
+.sidebar-foot{flex:none;margin-top:0;background:var(--navy)}
+.nav-item[hidden]{display:none}
+.nav-group{margin-top:12px}
+.nav-group-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;border:0;border-radius:8px;background:none;color:#a3b5cf;font-size:12px;font-weight:700;letter-spacing:.02em;text-align:left}
+.nav-group-toggle:hover{background:#1d3250;color:#fff}
+.nav-group-toggle:focus-visible{outline:3px solid #92b7ff;outline-offset:-2px}
+.nav-group-title{flex:1;min-width:0}
+.nav-group-here{flex:none;padding:1px 8px;border-radius:999px;background:#3169eb;color:#fff;font-size:11px;font-weight:600}
+.nav-group-chevron{flex:none;transition:transform .16s}
+.nav-group.is-collapsed .nav-group-chevron{transform:rotate(-90deg)}
+.nav-item.active{font-weight:700}
+@media(prefers-reduced-motion:reduce){.nav-group-chevron{transition:none}}
+
+/* ── 참여자 목록: 선택 범위·결과 수 ───────────────────────── */
+.record-scope{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--soft)}
+.record-scope-label{font-size:12px;font-weight:700;color:var(--muted)}
+.record-scope-help{flex:1 1 240px;font-size:12px;color:var(--muted)}
+.list-total{font-size:13px;font-weight:400;color:var(--muted)}
+
+/* ── 페이지 이동 ───────────────────────────────────────── */
+.paging .page-jump{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.paging .page-jump input{width:64px;text-align:center}
+
+/* ── 상태 표기 통일: 미등록 / 검토 필요 / 반영 완료 ──────────── */
+.state-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.state-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.state-pill.is-missing{color:var(--muted);background:var(--soft);border:1px solid var(--border)}
+.state-pill.is-review{color:var(--warn);background:var(--warnSoft)}
+.state-pill.is-done{color:var(--green);background:var(--greenSoft)}
+.state-pill.is-error{color:var(--danger);background:var(--dangerSoft)}
+
+/* ── 입력 오류는 해당 항목 가까이에 ──────────────────────── */
+.field-error{display:block;margin-top:4px;font-size:12px;font-weight:600;color:var(--danger)}
+.input[aria-invalid=true],.select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 14%,transparent)}
+
+/* ── 자주 쓰는 사유 선택 ─────────────────────────────────── */
+.reason-presets{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.reason-presets-label{flex:1 0 100%;font-size:12px;color:var(--muted)}
+.reason-chip{padding:4px 11px;border:1px solid var(--border);border-radius:999px;background:var(--paper);color:var(--text);font-size:12px}
+.reason-chip:hover{border-color:var(--blue);color:var(--blue)}
+.reason-chip[aria-pressed=true]{border-color:var(--blue);background:var(--blueSoft);color:var(--blue);font-weight:700}
+
+/* ── 확인창: 줄바꿈 유지 ────────────────────────────────── */
+.pj-dialog [data-message]{white-space:pre-line;line-height:1.7}
+
+/* ── 일괄등록 요약 ──────────────────────────────────────── */
+.roster-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin:10px 0 4px}
+.roster-summary>div{padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--paper)}
+.roster-summary b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+.roster-summary span{font-size:12px;color:var(--muted)}
+.roster-summary .is-new b{color:var(--green)}
+.roster-summary .is-change b{color:var(--blue)}
+.roster-summary .is-dup b{color:var(--warn)}
+.roster-summary .is-error b{color:var(--danger)}
+.roster-errors{margin:10px 0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--danger) 40%,var(--border));border-radius:10px;background:var(--dangerSoft)}
+.roster-errors h3{margin:0 0 6px;font-size:14px;color:var(--danger)}
+.roster-errors ul{margin:6px 0 0;padding-left:18px}
+.roster-errors li{margin:2px 0;font-size:13px}
+.roster-errors .next-step{margin:8px 0 0;font-size:13px;font-weight:600}
+
+/* ── 사이드바 밀도·하단 정리 ─────────────────────────────── */
+.side-nav{padding-top:6px}
+.nav-item{min-height:38px;height:38px;margin-bottom:2px}
+.nav-group{margin-top:8px}
+.profile-info button,.profile-info b{word-break:keep-all}
+.roster-summary .rs-label{display:block;font-size:12px;color:var(--muted)}
+.roster-summary .rs-value{font-size:13px;color:var(--muted)}
+.roster-summary b{display:inline;font-size:20px;line-height:1.3;color:var(--text)}
+.roster-summary .is-new b{color:var(--green)}.roster-summary .is-change b{color:var(--blue)}.roster-summary .is-dup b{color:var(--warn)}.roster-summary .is-error b{color:var(--danger)}
+.pj-hint{margin:8px 0;font-size:13px;color:var(--muted)}
+.roster-summary .rs-text{font-size:14px;font-weight:700;color:var(--text);overflow-wrap:anywhere}
+
+/* ── 업로드 순서(취합 → 출력 → 분석 등록 → 처리 흐름) ─────────── */
+.work-steps li{padding:0;overflow:hidden;transition:border-color .14s,background .14s}
+.work-steps li button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;border:0;border-radius:10px;background:none;color:var(--text);text-align:left}
+.work-steps li button:hover{background:var(--soft)}
+.work-steps .step-no{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--soft);border:1px solid var(--border);font-size:12px;font-weight:700;color:var(--muted)}
+.work-steps .step-text b{display:block;font-size:13px}
+.work-steps .step-text small{display:block;margin-top:1px;font-size:12px;color:var(--muted)}
+.work-steps .is-current{border-color:var(--blue);background:var(--blueSoft)}
+.work-steps .is-current .step-no{background:var(--blue);border-color:var(--blue);color:#fff}
+.work-steps .is-done .step-no{background:var(--green);border-color:var(--green);color:#fff}
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ── 자동 처리 흐름: 바깥 단계 탭·안쪽 시각화를 앱 공통 스타일로 ─── */
+.visual-flow-iframe{background:var(--paper)}
+.visual-tab{font-size:13px;min-height:38px}
+.visual-tab.active{box-shadow:inset 0 -2px 0 var(--blue)}
+
+/* ── 상태 색: 미등록(회색) · 검토 필요(주황) · 반영 완료(초록) · 오류(빨강) ── */
+:root{--warn:#8f5b06;--green:#11694a}
+html[data-theme=dark]{--warn:#f0b04a;--green:#4ed1a1;--danger:#ff8c96}
+.badge.missing{color:var(--muted);background:var(--soft);border:1px solid var(--border)}
+.badge{font-size:12px}
+
+/* ── 전자출석: 전원 출근 안내 ────────────────────────────── */
+.cta .bulk-note{margin:6px 2px 0;font-size:12px;line-height:1.5;color:var(--muted);text-align:center}
+
+/* ── 감사 후 보정: 12px 미만 글씨·대비 부족 ───────────────── */
+small{font-size:max(12px,.9em)}
+body .kicker,body .v23-fields,body .v23-format,body .v23-state,body .flow-welcome-status,body .ops-card small,body .v21-upload-info p{font-size:12px}
+#main :is(td,.number-card,.priority-card,.panel,.card,.ops-card)>small,body .v23-fields,body .v23-format{color:var(--muted)}
+body .flow-welcome-status,body .flow-welcome-mark,body .flow-welcome-steps span,body .badge.blue{color:#1f5fd6}
+html[data-theme=dark] .flow-welcome-status,html[data-theme=dark] .flow-welcome-mark,html[data-theme=dark] .flow-welcome-steps span,html[data-theme=dark] .badge.blue,html[data-theme=dark] .participant-link{color:#8fb4ff}
+html[data-theme=dark] .work-steps .is-done .step-no{color:#06141f}
+html[data-theme=dark] .work-steps .is-current .step-no{color:#fff}
+body .v23-source .v23-state,body .v23-source .v23-fields,body .v23-source .v23-format{font-size:12px}
+body .v23-source .v23-fields,body .v23-source .v23-format{color:var(--muted)}
+body .flow-welcome-step b,body .flow-welcome-step>span{font-size:12px}
+body .flow-welcome-step>span{color:#1f5fd6}
+html[data-theme=dark] .flow-welcome-step>span{color:#8fb4ff}
