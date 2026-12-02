@@ -16,5 +16,6 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  { files: ['api/**/*.ts'], languageOptions: { globals: { ...globals.node } } },
   { files: ['src/ui.tsx', 'src/pwa.tsx', 'src/Signatures.tsx'], rules: { 'react-refresh/only-export-components': 'off' } },
 )

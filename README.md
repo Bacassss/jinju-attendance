@@ -113,6 +113,7 @@ npm run dev                     # http://localhost:5600
 | --- | --- | --- |
 | `VITE_API_TARGET` | 개발·미리보기에 필요 | 백엔드 주소. 예: `https://your-backend.example.com` |
 | `VITE_API_BASE` | 선택 | 빌드 결과를 정적 호스팅에 올려 브라우저가 백엔드를 직접 부를 때만 지정합니다(백엔드 CORS 허용 필요). 비우면 같은 출처의 `/api`로 보냅니다. |
+| `BACKEND_ORIGIN` | Vercel 배포에 필요 | **Vercel 환경변수**(서버 함수가 읽음, 빌드·`.env.local`과 무관). 백엔드 origin, 경로 없이. 예: `https://your-backend.example.com` |
 | `VITE_DEPARTMENT_NAMES` | 선택 | 부서명 폴백. JSON 형식이며 키는 `사업코드\|부서코드`입니다. 부서명 API 결과가 없을 때만 쓰입니다. |
 
 ## 백엔드 연동
@@ -123,6 +124,18 @@ npm run dev                     # http://localhost:5600
 - **출결:** `GET /api/participants`(참여자), `GET /api/attendance/daily`(하루 기록), `POST /api/attendance`(입력), `PATCH /api/attendance/{id}`(정정, 마감 후에는 사유 필수). 월 출석부는 날짜별 기록을 모아 계산합니다.
 - **확인서 서명:** `GET /api/submissions`(부서 제출본), `GET /api/signatures/versions/{버전}/documents`(대상·상태), `GET .../rows/{행}/{문서종류}/pdf`(확인서 PDF), `POST .../rows/{행}/{문서종류}/scan`(서명 이미지·스캔본 업로드, 확인 코드 동봉), `POST /api/signatures/documents/{id}/file`(서명본 원본 받기, 사유 기록).
 - **부서명:** `GET /api/departments`(읽기 전용)를 로그인 직후 한 번 불러 사업코드+부서코드 키로 부서명을 표시합니다. 마지막 결과는 `localStorage`(`e-attendance.department-names`, 코드→이름만)에 저장해 오프라인에서도 씁니다. API 결과가 없을 때만 `VITE_DEPARTMENT_NAMES`, 그것도 없으면 "부서 정보 없음"으로 표시합니다. 부서코드(`P01-D01` 형태)는 화면 어디에도 보이지 않습니다. 부서명을 바꾸는 `PUT /api/departments/...`는 관리자용 쓰기라 호출하지 않습니다.
+
+## Vercel 배포
+
+백엔드에 CORS가 없으므로 Vercel 서버 함수(`api/[...path].ts`)가 같은 출처의 `/api/*` 요청을 백엔드로 대신 전달합니다. 앱은 `VITE_API_BASE`를 비운 채 그대로 `/api`를 부릅니다.
+
+1. Vercel에서 **Add New → Project**로 이 GitHub 레포를 Import 합니다.
+2. Framework Preset은 **Vite**(빌드 `npm run build`, 출력 `dist`는 `vercel.json`에 있어 자동).
+3. **Environment Variables**에 `BACKEND_ORIGIN`을 추가합니다. 값은 백엔드 origin(예: `https://your-backend.example.com`, 경로 없이). 레포·코드에는 실제 주소를 적지 않습니다.
+4. **Deploy**. 주소를 바꿀 때는 환경변수를 고치고 Redeploy 합니다.
+5. PWA 설치는 배포된 `https://...vercel.app` 주소를 휴대폰 브라우저로 열어 아래 "휴대폰에 설치하기" 절차대로 합니다.
+
+참고: `BACKEND_ORIGIN`이 없으면 `/api`는 503 안내를 돌려줍니다. 서버 함수 요청 본문은 Vercel 한도(약 4.5MB)까지라 그보다 큰 업로드는 실패합니다. 함수 점검은 `node scripts/test-api-proxy.mjs`(가짜 백엔드 사용)로 합니다.
 
 ## 휴대폰에 설치하기 (PWA)
 
