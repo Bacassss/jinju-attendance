@@ -222,6 +222,7 @@ export interface SubmissionSummary {
   work_month: string
   latest: SubmissionVersion
   rows: number
+  open_issues?: number
 }
 
 export type DocType = 'attendance_confirmation' | 'payment_claim'
@@ -294,3 +295,44 @@ export interface Department {
 }
 
 export const listDepartments = (projectCode?: string) => request<Department[]>(`/departments${query({ project_code: projectCode })}`)
+
+export interface Project {
+  project_code: string
+  project_name: string
+}
+
+/** 사업 이름(같은 이름의 부서가 여러 사업에 있을 때 구분용). 실패하면 빈 목록으로 본다. */
+export const listProjects = () => request<Project[]>('/projects')
+
+// ---- 제출본 한 버전의 내용·검증 오류 (서명 대상 행의 금액·근무내역과 막힌 이유를 보여 주는 데 쓴다) ----
+
+export interface SubmittedRow {
+  id: string | null
+  name: string | null
+  participation_id: string | null
+  full_days: string | null
+  early_leave_hours: string | null
+  paid_holidays: string | null
+  paid_leave_days: string | null
+  claim_total: string | null
+  contract_hours: string | null
+}
+
+export interface ValidationIssue {
+  row_id: string | null
+  person_name: string | null
+  title: string
+  message: string | null
+  field_label: string | null
+  blocking: boolean
+  is_resolved: boolean
+}
+
+export interface VersionDetail {
+  rows: SubmittedRow[]
+  issues: ValidationIssue[]
+  blocking_issues: number
+}
+
+export const getSubmissionVersion = (submissionId: string, version: number) =>
+  request<VersionDetail>(`/submissions/${submissionId}/versions/${version}`)

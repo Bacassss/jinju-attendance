@@ -1,0 +1,38 @@
+/* 확인 대화상자(로그아웃 등)와 홈 화면. 색·모서리·그림자는 taste.css 변수를 그대로 쓴다. */
+.confirm-mask{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:#081c3699;animation:fade var(--mid) both}
+.confirm{width:min(100%,360px);background:var(--paper);color:var(--text);border:1px solid var(--border);border-radius:var(--r-card);padding:20px 18px 16px;box-shadow:var(--shadowUp);animation:pop var(--mid) var(--ease) both}
+.confirm h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.02em}
+.confirm p{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
+.confirm .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.confirm .acts .btn{min-height:48px;font-size:15px}
+.btn.danger-solid,.btn.danger-solid:hover:not(:disabled){background:#b42833;border-color:#b42833;color:#fff}
+.btn.danger-solid:hover:not(:disabled){background:#97202a;border-color:#97202a}
+@media (prefers-reduced-motion:reduce){.confirm-mask,.confirm{animation:none}}
+
+.home-sec{margin:0 0 12px}
+.home-sec>h2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 2px 8px;font-size:15px;font-weight:700;letter-spacing:-.02em}
+.home-sec>h2 small{font-size:12.5px;font-weight:600;color:var(--muted)}
+.home-card{background:var(--paper);border:1px solid var(--border);border-radius:var(--r-card);padding:14px;box-shadow:var(--shadow)}
+.home-big{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.home-big b{font-size:26px;font-weight:800;letter-spacing:-.03em}
+.home-big b small{font-size:15px;font-weight:600;color:var(--muted);margin-left:2px}
+.home-card .bar{margin:10px 0 4px}
+.home-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.home-stat{background:var(--paper);border:1px solid var(--border);border-radius:var(--r-card);padding:12px;box-shadow:var(--shadow);min-width:0}
+.home-stat span{display:block;font-size:12.5px;color:var(--muted)}
+.home-stat b{display:block;margin-top:2px;font-size:20px;font-weight:750;letter-spacing:-.02em}
+.home-stat b small{font-size:13px;font-weight:600;color:var(--muted);margin-left:2px}
+.home-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.home-missing{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.home-missing li{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--warnSoft);color:var(--warn);font-weight:600}
+.home-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.home-link{display:grid;justify-items:center;align-content:center;gap:6px;min-height:76px;padding:10px 6px;border:1px solid var(--border);border-radius:var(--r-card);background:var(--paper);color:var(--text);text-decoration:none;font-size:13px;font-weight:650;text-align:center;box-shadow:var(--shadow)}
+.home-link .ico{width:22px;height:22px;color:var(--blue)}
+.home-link:hover{border-color:var(--line2)}
+.home-card .btn{margin-top:12px;width:100%}
+.home-account{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.home-account .btn{margin-top:0;width:auto}
+.home-note{font-size:12.5px;color:var(--muted);margin:8px 2px 0;line-height:1.55}
+
+.sign-help{margin-top:6px;font-size:12.5px;line-height:1.55;color:var(--warn)}
+.sign-issues{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.6}

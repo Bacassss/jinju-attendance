@@ -12,9 +12,9 @@ import {
 } from './api'
 import { PwaBanner } from './pwa'
 import { deptName, clean } from './dept'
-import { useDepartmentNames, useDepartments } from './departments'
-import { ManageSheet, SignList, SignSheet, useSignData, type SignRow } from './Signatures'
-import type { DocumentStatus } from './api'
+import { useDeptScope } from './departments'
+import { DOW, ROLE_LABEL, addDays, attendanceError, defaultWorkday, dowOf, localDate, md, workdaysOf, type Tab } from './rules'
+import { ManageSheet, SignList, SignSheet, useSignData, type SignItem, type SignRow } from './Signatures'
 import { Icon, Toasts, currentTheme, toast, toggleTheme, useRipple, useStyles } from './ui'
 import commonCss from './uiux/common.css?inline'
 import uiCss from './uiux/ui-components.css?inline'
@@ -23,33 +23,10 @@ import refineCss from './uiux/ux-refine.css?inline'
 import attendanceCss from './uiux/attendance.css?inline'
 import tasteCss from './uiux/taste.css?inline'
 
-const DOW = ['일', '월', '화', '수', '목', '금', '토']
 const LAB: Record<string, string> = { P: '출근', E: '조퇴', L: '연차', A: '결근' }
 const SHORT: Record<string, string> = { P: '출', E: '조', L: '연', A: '결' }
-const ROLE_LABEL: Record<string, string> = {
-  system_admin: '시스템 관리자',
-  payroll_officer: '인건비 담당자',
-  department_head: '부서장',
-  department_staff: '부서 담당자',
-  viewer: '조회 전용',
-}
 // 근무일로부터 이 일수가 지나면 이미 기록된 출결을 고칠 때 사유가 필요하다(Back: "마감 후에는 사유가 필요하다")
 const CLOSE_AFTER_DAYS = 3
-
-const pad = (n: number) => String(n).padStart(2, '0')
-const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const dowOf = (d: string) => new Date(`${d}T00:00:00`).getDay()
-const md = (d: string) => `${+d.slice(5, 7)}/${+d.slice(8)}`
-const addDays = (d: string, n: number) => localDate(new Date(new Date(`${d}T00:00:00`).getTime() + n * 86_400_000))
-const workdaysOf = (month: string) => {
-  const [y, m] = month.split('-').map(Number)
-  const out: string[] = []
-  for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
-    const s = `${y}-${pad(m)}-${pad(d)}`
-    if (dowOf(s) % 6) out.push(s)
-  }
-  return out
-}
 
 /** 월~금이 모두 이 달에 들어 있는 주만 주휴 판정 대상(common.js weeks) */
 const weeksOf = (days: string[]) => {
@@ -85,40 +62,37 @@ const label = (v: string) => (!v ? '미입력' : v[0] === 'E' ? `조퇴 ${v.slic
 const recog = (w: Worker, v: string) => (!v || v === 'A' ? 0 : v[0] === 'E' ? Math.max(0, w.hours - +v.slice(1)) : w.hours)
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : '요청을 처리하지 못했습니다. 다시 시도해 주세요.')
 
-function attendanceError(w: Worker, d: string, today: string, month: string, v = 'P'): string {
-  if (!workdaysOf(month).includes(d)) return '선택한 업무월의 평일에만 출결을 입력할 수 있습니다.'
-  if (d > today) return '미래 날짜의 출결은 입력할 수 없습니다.'
-  if (d < w.start || (w.end && d > w.end)) return '참여기간 밖의 날짜입니다. 참여 시작일·종료일을 확인해 주세요.'
-  if (!(w.hours > 0 && w.rate > 0)) return '참여자 관리에서 계약시간과 시급을 먼저 등록해 주세요.'
-  if (v && !['P', 'L', 'A'].includes(v) && !/^E\d+(?:\.\d+)?$/.test(v)) return '출결 구분을 확인해 주세요.'
-  if (v.startsWith('E') && !(Number(v.slice(1)) > 0 && Number(v.slice(1)) < w.hours)) return '조퇴시간은 0보다 크고 계약시간보다 작아야 합니다.'
-  return ''
-}
-
 type Sheet =
   | { type: 'early'; w: Worker; d: string; h: number }
   | { type: 'reason'; w: Worker; d: string; before: string; v: string; error: boolean }
   | { type: 'cell'; w: Worker; d: string }
-  | { type: 'sign'; row: SignRow; doc: DocumentStatus }
+  | { type: 'sign'; item: SignItem }
   | { type: 'manage' }
 
-// 홈(대시보드)은 다른 화면에서 맡는다. 주소를 바꿀 수 있게 VITE_HOME_URL을 받고, 없으면 준비중 안내(#/home)로 간다
+// 홈 화면(#/home). 다른 주소로 보내야 하면 VITE_HOME_URL로 바꾼다
 const HOME_HREF: string = import.meta.env.VITE_HOME_URL || '#/home'
 
 interface Props {
   session: Session
+  initialTab?: Tab
+  /** 확인 대화상자를 연다(바로 로그아웃하지 않는다) */
   onLogout: () => void
 }
 
-export default function AttendanceApp({ session, onLogout }: Props) {
+export default function AttendanceApp({ session, initialTab = 'today', onLogout }: Props) {
   useStyles([uiCss, commonCss, wfCss, refineCss, attendanceCss, tasteCss])
   useRipple()
   const today = useMemo(() => localDate(new Date()), [])
   const [theme, setTheme] = useState(currentTheme)
-  const [tab, setTab] = useState<'today' | 'month' | 'sign'>('today')
+  const [tab, setTabState] = useState<Tab>(initialTab)
+  const setTab = (t: Tab) => {
+    setTabState(t)
+    // 새로 고쳐도 같은 탭이 열리게 주소만 바꾼다(hashchange 없이)
+    history.replaceState(null, '', `#/${t}`)
+  }
   const [month, setMonth] = useState(today.slice(0, 7))
   const days = useMemo(() => workdaysOf(month), [month])
-  const [date, setDate] = useState(() => workdaysOf(today.slice(0, 7)).filter((d) => d <= today).at(-1) ?? workdaysOf(today.slice(0, 7))[0])
+  const [date, setDate] = useState(() => defaultWorkday(today))
   const [workers, setWorkers] = useState<Worker[]>([])
   const [att, setAtt] = useState<AttMap>({})
   const [loaded, setLoaded] = useState<string | null>(null)
@@ -129,25 +103,12 @@ export default function AttendanceApp({ session, onLogout }: Props) {
   const [bump, setBump] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const scopes = useMemo(() => session.user.scopes ?? [], [session.user.scopes])
-  const departments = useDepartments(session)
-  useDepartmentNames()
-  // 선택지: 로그인 범위의 (사업, 부서) 쌍. 범위에 부서가 없는 계정(관리자)은 GET /api/departments 목록을 쓴다
-  const deptOptions = useMemo(() => {
-    const fromScopes = scopes
-      .filter((s) => s.department_code)
-      .map((s) => ({ project: s.project_code ?? undefined, code: s.department_code! }))
-    const list = fromScopes.length ? fromScopes : departments.map((d) => ({ project: d.project_code, code: d.department_code }))
-    return list.map((o) => ({ ...o, key: `${o.project ?? ''}|${o.code}` }))
-  }, [scopes, departments])
-  const [deptPick, setDeptPick] = useState('')
-  const picked = deptOptions.find((o) => o.key === deptPick) ?? deptOptions[0]
-  const dept = picked?.code ?? ''
-  const project = picked?.project ?? scopes.find((s) => s.project_code)?.project_code ?? undefined
-  const scope = useMemo(() => ({ department_code: dept || undefined, project_code: project }), [dept, project])
+  // 부서 선택은 홈과 함께 쓴다. 부서 범위가 없는 계정(관리자)은 전체 부서 목록이 온 뒤에 불러온다
+  const { options: deptOptions, picked, setPick: setDeptPick, scope, dept, project, ready } = useDeptScope(session)
   const key = `${month}|${scope.department_code ?? ''}|${scope.project_code ?? ''}|${tick}`
 
   useEffect(() => {
+    if (!ready) return
     let alive = true
     const fetchDays = days.filter((d) => d <= today)
     Promise.all([listParticipants(scope, month), Promise.all(fetchDays.map((d) => getDailyAttendance(scope, d)))])
@@ -182,9 +143,9 @@ export default function AttendanceApp({ session, onLogout }: Props) {
     }
     // key가 month·scope·tick을 모두 담는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, ready])
 
-  const loading = loaded !== key && workers.length === 0 && !loadError
+  const loading = !ready || (loaded !== key && workers.length === 0 && !loadError)
   const val = useCallback((w: Worker, d = date) => att[w.id]?.[d]?.code ?? '', [att, date])
   const closedDay = (d: string) => d < addDays(today, -CLOSE_AFTER_DAYS)
   const err = (w: Worker, d: string, v = 'P') => attendanceError(w, d, today, month, v)
@@ -218,7 +179,7 @@ export default function AttendanceApp({ session, onLogout }: Props) {
   }
 
   const signRows: SignRow[] = workers.map((w) => ({ id: w.id, name: w.name, hours: w.hours, ...calc(w) }))
-  const sign = useSignData(scope, month, tab === 'sign' && workers.length > 0, signRows, tick)
+  const sign = useSignData(scope, month, tab === 'sign' && ready, signRows, tick)
 
   async function printDoc() {
     const el = document.getElementById('print')
@@ -379,11 +340,15 @@ export default function AttendanceApp({ session, onLogout }: Props) {
     if (sheet.type === 'sign' && sign.data?.versionId)
       return (
         <SignSheet
-          row={sheet.row}
-          doc={sheet.doc}
+          item={sheet.item}
           versionId={sign.data.versionId}
           monthNumber={Number(month.slice(5))}
+          role={session.user.role}
           onClose={closeSheet}
+          onRefresh={() => {
+            closeSheet()
+            setTick((t) => t + 1)
+          }}
           onSaved={() => {
             closeSheet()
             setTick((t) => t + 1)
@@ -394,6 +359,7 @@ export default function AttendanceApp({ session, onLogout }: Props) {
       return (
         <ManageSheet
           data={sign.data}
+          role={session.user.role}
           onClose={closeSheet}
           onSaved={() => {
             closeSheet()
@@ -514,7 +480,7 @@ export default function AttendanceApp({ session, onLogout }: Props) {
               <div className="hd-row">
                 <a className="hd-ico" href={HOME_HREF} aria-label="홈"><Icon name="home" /></a>
                 <select id="dept" aria-label="부서 선택" value={picked?.key ?? ''} onChange={(e) => setDeptPick(e.target.value)}>
-                  {deptOptions.length ? deptOptions.map((x) => <option key={x.key} value={x.key}>{deptName(x.code, x.project)}</option>) : <option value="">{deptName(null)}</option>}
+                  {deptOptions.length ? deptOptions.map((x) => <option key={x.key} value={x.key}>{x.label}</option>) : <option value="">{ready ? deptName(null) : '부서 불러오는 중…'}</option>}
                 </select>
               </div>
               <div className="hd-sub">
@@ -534,7 +500,7 @@ export default function AttendanceApp({ session, onLogout }: Props) {
                     }}
                   />
                 </label>
-                <button className="hd-logout" onClick={onLogout}><Icon name="out" />로그아웃</button>
+                <button className="hd-logout" onClick={onLogout} aria-haspopup="dialog"><Icon name="out" />로그아웃</button>
               </div>
               <div className="days" role="group" aria-label="날짜 선택" ref={daysRef}>
                 {days.map((x) => {
@@ -630,12 +596,11 @@ export default function AttendanceApp({ session, onLogout }: Props) {
                   </>
                 ) : tab === 'sign' ? (
                   <SignList
-                    rows={signRows}
                     data={sign.data}
                     loading={sign.loading}
                     error={sign.error}
                     monthNumber={Number(month.slice(5))}
-                    onSign={(row, doc) => setSheet({ type: 'sign', row, doc })}
+                    onOpen={(item) => setSheet({ type: 'sign', item })}
                     onManage={() => setSheet({ type: 'manage' })}
                     onPrint={printDoc}
                     onRetry={() => setTick((t) => t + 1)}

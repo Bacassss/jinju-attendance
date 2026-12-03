@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { clean } from './dept'
 import { ICONS } from './uiux/icons'
+import homeCss from './uiux/home.css?inline'
 
 export function Icon({ name, cls = '' }: { name: string; cls?: string }) {
   return <svg className={`ico ${cls}`.trim()} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] ?? '' }} />
@@ -143,4 +144,79 @@ export function useRipple() {
     document.addEventListener('pointerdown', handler)
     return () => document.removeEventListener('pointerdown', handler)
   }, [])
+}
+
+/**
+ * 확인 대화상자. 처음 초점은 '취소'(실수로 Enter를 눌러도 아무 일도 없다), Esc·바깥 누르기는 취소,
+ * Tab은 대화상자 안에서만 돈다. 닫히면 열기 전 초점으로 돌아간다.
+ */
+export function ConfirmDialog({
+  title,
+  body,
+  confirmLabel,
+  busyLabel,
+  onCancel,
+  onConfirm,
+}: {
+  title: string
+  body?: string
+  confirmLabel: string
+  busyLabel?: string
+  onCancel: () => void
+  onConfirm: () => void | Promise<void>
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const [busy, setBusy] = useState(false)
+  useStyles([homeCss])
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    cancel.current?.focus()
+    return () => before?.focus?.()
+  }, [])
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && !busy) {
+      e.stopPropagation()
+      onCancel()
+      return
+    }
+    if (e.key !== 'Tab') return
+    const items = [...(box.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])]
+    if (!items.length) return
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+  return (
+    <div className="confirm-mask" onClick={(e) => e.target === e.currentTarget && !busy && onCancel()} onKeyDown={onKey}>
+      <div className="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby={body ? 'confirm-body' : undefined} ref={box}>
+        <h2 id="confirm-title">{title}</h2>
+        {body && <p id="confirm-body">{body}</p>}
+        <div className="acts">
+          <button type="button" className="btn" ref={cancel} onClick={onCancel} disabled={busy}>취소</button>
+          <button
+            type="button"
+            className="btn danger-solid"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                await onConfirm()
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            {busy ? (busyLabel ?? confirmLabel) : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
