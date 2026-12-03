@@ -286,6 +286,18 @@ export const downloadDocumentPdf = (versionId: string, rowId: string, docType: D
 export const downloadSignedFile = (signedId: string, reason: string) =>
   requestBlob(`/signatures/documents/${signedId}/file`, { method: 'POST', body: JSON.stringify({ reason }) })
 
+// ---- FN-15 마감 일정 (읽기 전용). 출결 정정에 사유가 필요한지는 이 마감일로 정해진다 ----
+
+export interface DeadlineSchedule {
+  project_code: string
+  work_month: string
+  due_date: string
+}
+
+/** 사업·업무월의 마감 일정. 일정이 없으면 빈 목록(마감 없음 → 정정에 사유가 필요 없다). */
+export const listDeadlines = (projectCode: string, workMonth: string) =>
+  request<DeadlineSchedule[]>(`/deadlines${query({ project_code: projectCode, work_month: workMonth })}`)
+
 // ---- 부서명 (읽기 전용. PUT /api/departments/... 는 관리자 쓰기라 호출하지 않는다) ----
 
 export interface Department {

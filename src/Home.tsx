@@ -211,7 +211,7 @@ export default function Home({ session, onLogout }: { session: Session; onLogout
                     <div className="notice bad" role="alert">{cur.errors.sign}</div>
                   ) : !cur.submission ? (
                     <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-                      이 달 부서 제출본이 아직 없습니다. e-portal에서 이 달 자료를 제출하면 서명 대상이 나타납니다.
+                      월말 제출 후 서명 대상이 표시됩니다. 출결 입력은 지금 그대로 하면 됩니다.
                     </p>
                   ) : (
                     <>

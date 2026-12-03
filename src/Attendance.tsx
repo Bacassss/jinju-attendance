@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ApiError,
   getDailyAttendance,
+  listDeadlines,
   listParticipants,
   saveAttendance,
   type Attendance,
@@ -13,7 +14,7 @@ import {
 import { PwaBanner } from './pwa'
 import { deptName, clean } from './dept'
 import { useDeptScope } from './departments'
-import { DOW, ROLE_LABEL, addDays, attendanceError, defaultWorkday, dowOf, localDate, md, workdaysOf, type Tab } from './rules'
+import { DOW, ROLE_LABEL, attendanceError, defaultWorkday, dowOf, localDate, md, workdaysOf, type Tab } from './rules'
 import { ManageSheet, SignList, SignSheet, useSignData, type SignItem, type SignRow } from './Signatures'
 import { Icon, Toasts, currentTheme, toast, toggleTheme, useRipple, useStyles } from './ui'
 import commonCss from './uiux/common.css?inline'
@@ -25,8 +26,9 @@ import tasteCss from './uiux/taste.css?inline'
 
 const LAB: Record<string, string> = { P: '출근', E: '조퇴', L: '연차', A: '결근' }
 const SHORT: Record<string, string> = { P: '출', E: '조', L: '연', A: '결' }
-// 근무일로부터 이 일수가 지나면 이미 기록된 출결을 고칠 때 사유가 필요하다(Back: "마감 후에는 사유가 필요하다")
-const CLOSE_AFTER_DAYS = 3
+// Back: 업무월 마감일(FN-15 마감 일정 due_date)이 지난 뒤 이미 기록된 출결을 고칠 때만 사유가 필요하다.
+// 새로 입력(POST)은 마감과 상관없이 사유 없이 저장된다.
+const REASON_REQUIRED = '마감 후 출결 수정에는 사유가 필요합니다'
 
 /** 월~금이 모두 이 달에 들어 있는 주만 주휴 판정 대상(common.js weeks) */
 const weeksOf = (days: string[]) => {
@@ -145,9 +147,27 @@ export default function AttendanceApp({ session, initialTab = 'today', onLogout 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready])
 
+  // 이 사업·업무월의 마감일. 일정이 없거나 못 읽으면 null(마감 없음으로 보고, 서버가 사유를 요구하면 그때 묻는다)
+  const [due, setDue] = useState<{ key: string; date: string | null }>({ key: '', date: null })
+  const dueKey = `${project ?? ''}|${month}`
+  useEffect(() => {
+    if (!ready || !project) return
+    let alive = true
+    listDeadlines(project, month)
+      .then((list) => alive && setDue({ key: dueKey, date: list.find((x) => x.work_month === month)?.due_date ?? null }))
+      .catch(() => alive && setDue({ key: dueKey, date: null }))
+    return () => {
+      alive = false
+    }
+    // dueKey가 project·month를 담는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueKey, ready])
+  const dueDate = due.key === dueKey ? due.date : null
+
   const loading = !ready || (loaded !== key && workers.length === 0 && !loadError)
   const val = useCallback((w: Worker, d = date) => att[w.id]?.[d]?.code ?? '', [att, date])
-  const closedDay = (d: string) => d < addDays(today, -CLOSE_AFTER_DAYS)
+  // 업무월 마감일이 지났는지(날짜가 아니라 그 날짜가 속한 업무월 기준)
+  const closedDay = (d: string) => !!dueDate && d.slice(0, 7) === month && today > dueDate
   const err = (w: Worker, d: string, v = 'P') => attendanceError(w, d, today, month, v)
 
   const calc = (w: Worker) => {
@@ -193,7 +213,8 @@ export default function AttendanceApp({ session, initialTab = 'today', onLogout 
     window.print()
   }
 
-  async function write(w: Worker, d: string, v: string, reason?: string): Promise<boolean> {
+  /** 저장. 서버가 마감 후 사유를 요구하면(마감 일정을 못 읽은 경우) 'reason'을 돌려준다 */
+  async function write(w: Worker, d: string, v: string, reason?: string): Promise<boolean | 'reason'> {
     const e = err(w, d, v)
     if (e) {
       toast(e, 'bad')
@@ -209,6 +230,7 @@ export default function AttendanceApp({ session, initialTab = 'today', onLogout 
       setAtt((m) => ({ ...m, [w.id]: { ...m[w.id], [d]: { id: saved.id, code: toCode(saved) } } }))
       return true
     } catch (e2) {
+      if (e2 instanceof ApiError && e2.status === 422 && e2.message.includes(REASON_REQUIRED) && !reason) return 'reason'
       toast(errText(e2), 'bad')
       return false
     }
@@ -230,7 +252,12 @@ export default function AttendanceApp({ session, initialTab = 'today', onLogout 
       setSheet({ type: 'reason', w, d, before, v, error: false })
       return
     }
-    if (!(await write(w, d, v, reason))) return
+    const ok = await write(w, d, v, reason)
+    if (ok === 'reason') {
+      setSheet({ type: 'reason', w, d, before, v, error: false })
+      return
+    }
+    if (!ok) return
     setBump(`${w.id}|${d}`)
     setTimeout(() => setBump(''), 600)
     toast(d === today ? `${w.name} · ${label(v)} 저장` : `${w.name} ${md(d)} 수정 · 변경 이력에 기록했습니다.`, 'good')
@@ -254,7 +281,7 @@ export default function AttendanceApp({ session, initialTab = 'today', onLogout 
     setBusy(true)
     const results = await Promise.all(todo.map((w) => write(w, date, 'P')))
     setBusy(false)
-    const okCount = results.filter(Boolean).length
+    const okCount = results.filter((r) => r === true).length
     setBump(`all|${date}`)
     setTimeout(() => setBump(''), 800)
     if (okCount === todo.length) toast(`${okCount}명을 출근으로 저장했습니다.`, 'good')
@@ -413,7 +440,7 @@ export default function AttendanceApp({ session, initialTab = 'today', onLogout 
           <p className="muted" style={{ fontSize: 13, margin: '4px 0 12px' }}>
             {w.name} · {md(d)} · <b style={{ color: 'var(--text)' }}>{label(sheet.before)} → {label(sheet.v)}</b>
             <br />
-            마감된 날짜는 사유를 남겨야 하며 변경 이력이 보존됩니다.
+            {dueDate ? `${Number(month.slice(5))}월 출결 마감일(${md(dueDate)})이 지나` : '업무월 마감일이 지나'} 이미 입력한 출결을 바꾸려면 사유가 필요합니다. 변경 이력에 함께 남습니다.
           </p>
           <label className="label" htmlFor="rs">수정 사유 (필수)</label>
           <textarea className="input" id="rs" name="reason" maxLength={500} placeholder="예: 출석부 대조 결과 조퇴 누락 확인" />
@@ -556,10 +583,12 @@ export default function AttendanceApp({ session, initialTab = 'today', onLogout 
                   <p className="muted" role="status" style={{ textAlign: 'center', padding: 24 }}>참여자와 출결을 불러오는 중입니다…</p>
                 ) : tab === 'today' ? (
                   <>
-                    {closed && (
+                    {closed && dueDate && (
                       <div className="closed">
                         <Icon name="lock" />
-                        <span><b>이 날짜는 제출 마감일이 지났습니다.</b> 이미 입력한 출결을 수정하려면 사유를 남겨야 합니다.</span>
+                        <span>
+                          <b>{Number(month.slice(5))}월 출결 마감일({md(dueDate)})이 지났습니다.</b> 새 출결은 그대로 입력하고, 이미 입력한 출결을 바꿀 때만 사유를 남깁니다.
+                        </span>
                       </div>
                     )}
                     <div className="stagger">
@@ -625,17 +654,13 @@ export default function AttendanceApp({ session, initialTab = 'today', onLogout 
               <div className="cta">
                 {left ? (
                   <>
-                    <button className="btn primary lg" disabled={busy || closed} aria-describedby="bulk-attendance-note" onClick={allPresent}>
+                    <button className="btn primary lg" disabled={busy} aria-describedby="bulk-attendance-note" onClick={allPresent}>
                       <Icon name="users" />{md(date)} 미입력 {left}명 전원 출근
                     </button>
-                    {closed ? (
-                      <p className="wf-help" id="bulk-attendance-note">마감된 날짜는 참여자별로 입력해 주세요.</p>
-                    ) : (
-                      <p className="wf-help bulk-note" id="bulk-attendance-note">
-                        이미 입력한 참여자는 바꾸지 않습니다. 휴가·결근은 먼저 한 명씩 입력하세요.
-                        {workers.length - eligible.length ? ` 계약정보가 없는 ${workers.length - eligible.length}명은 제외됩니다.` : ''}
-                      </p>
-                    )}
+                    <p className="wf-help bulk-note" id="bulk-attendance-note">
+                      이미 입력한 참여자는 바꾸지 않습니다. 휴가·결근은 먼저 한 명씩 입력하세요.
+                      {workers.length - eligible.length ? ` 계약정보가 없는 ${workers.length - eligible.length}명은 제외됩니다.` : ''}
+                    </p>
                   </>
                 ) : (
                   <div className="notice good" style={{ justifyContent: 'center', fontSize: 15, fontWeight: 700 }}>

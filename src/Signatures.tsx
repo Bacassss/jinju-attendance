@@ -67,7 +67,7 @@ export const STATE_LABEL: Record<DocumentStatus['status'], { text: string; cls: 
 
 /** 서버가 서명을 막는 경우(행이 참여자 기준 명단과 연결되지 않음)에 할 일 */
 export const UNMATCHED_HELP =
-  '제출본의 이 행이 참여자 기준 명단과 연결되지 않아 서버가 서명을 받지 않습니다. 부서 공통 제출 플랫폼(e-portal)에서 이 행의 성명·주민등록번호를 참여자 명단과 같게 고쳐 다시 제출하세요. 명단에 없는 사람이면 인건비 담당자에게 참여자 등록을 요청하세요.'
+  '제출본의 이 행이 참여자 기준 명단과 연결되지 않아 서버가 서명을 받지 않습니다. 부서 공통 제출 플랫폼(e-portal)에서 이 행의 성명·주민등록번호를 참여자 명단과 같게 고쳐 다시 제출하면 서명할 수 있습니다. 명단에 없는 사람이면 인건비 담당자가 참여자로 등록해야 합니다.'
 
 /** 서명본을 올릴 수 있는 역할(Back uploader). 시스템 관리자는 서버 시연 설정(ADMIN_ALL_ROLES)이 켜졌을 때만 통과한다 */
 export const canUpload = (role: Role) => role === 'department_staff' || role === 'payroll_officer' || role === 'system_admin'
@@ -213,7 +213,7 @@ export function SignList({
       <p className="wf-help">기관 제출용 청구서는 인건비 담당자가 제출 양식에서 생성합니다.</p>
       {!data.versionId ? (
         <div className="notice" style={{ margin: '10px 0' }}>
-          이 업무월의 부서 제출본이 아직 없습니다. 서명은 부서가 제출한 자료(제출본)를 기준으로 받으므로, 부서 공통 제출 플랫폼(e-portal)에서 이 달 자료를 임시저장·제출하면 확인서 서명 대상이 나타납니다.
+          월말 제출 후 서명 대상이 표시됩니다. 출결 입력과는 상관없습니다.
         </div>
       ) : (
         <p className="muted" style={{ fontSize: 13, margin: '2px 2px 10px' }}>
@@ -227,7 +227,7 @@ export function SignList({
       )}
       {data.versionId && data.missing.length > 0 && (
         <div className="notice" style={{ margin: '0 0 10px' }}>
-          <span>제출본에 없는 참여자 {data.missing.length}명({data.missing.join(', ')})은 서명 대상이 아닙니다. 이 달 출결을 반영하려면 e-portal에서 다시 제출하세요.</span>
+          <span>제출본에 없는 참여자 {data.missing.length}명({data.missing.join(', ')})은 이번 제출본의 서명 대상이 아닙니다. 다음 제출에 반영되면 표시됩니다.</span>
         </div>
       )}
       <div className="stagger">
